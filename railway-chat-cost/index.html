@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Station Chat Cost Model</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a money tool for the station's managers, plain and exact
+   IDEA an FM tuner: listeners are the frequency band, the needle sets the audience, the readout shows the bill
+   PICTURE the tuner scale with its orange needle, readout above; cost curve against listeners beside the breakdown
+   COLOUR aluminium ground, black ink, orange pointer; night #141517
+   TYPE Geist 500 for figures and titles, Geist for text
+   LAYOUT readout + tuner full width, then chart (2/3) beside breakdown (1/3); inputs in three panels; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f6f6f7,#1d1f21);--ink:light-dark(#111214,#ececee);--mute:light-dark(#5c5f66,#9a9ea6);--rule:light-dark(#c9cbd0,#33363b);--acc:light-dark(#e24600,#ff5a14);--q:light-dark(#9a9da4,#6b6f77)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,3.5vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:500;font-size:clamp(30px,4vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+h2{font-weight:500;font-size:21px;margin:0 0 12px;letter-spacing:-.01em}
+p{margin:0 0 12px;max-width:70ch}
+.sub{color:var(--mute)}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 32px;align-items:end;margin-top:20px}
+.read{display:flex;flex-wrap:wrap;gap:8px 36px;align-items:baseline}
+.big{font-weight:500;font-size:clamp(48px,8vw,84px);line-height:1;letter-spacing:-.03em;white-space:nowrap}
+.big small{font-size:.32em;color:var(--mute);letter-spacing:0;margin-left:6px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:4px 24px;flex:1}
+.kv div{border-top:1px solid var(--rule);padding-top:6px}
+.kv b{display:block;font-weight:500;font-size:22px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kv span{font-size:13px;color:var(--mute)}
+.tuner{position:relative;margin-top:22px;height:96px;background:#111214;border-radius:6px;padding:0 24px;color:#d9dbe0;box-shadow:inset 0 2px 0 #000,inset 0 -1px 0 #34373d}
+.scale{position:absolute;left:24px;right:24px;top:12px;bottom:12px}
+.tick{position:absolute;bottom:22px;width:1px;background:#6b6f77}
+.tick.maj{background:#d9dbe0}
+.tl{position:absolute;bottom:0;transform:translateX(-50%);font-size:13px;white-space:nowrap;color:#d9dbe0}
+.needle{position:absolute;top:-4px;bottom:16px;width:3px;margin-left:-1px;background:#ff5a14;box-shadow:0 0 10px #ff5a1499;transition:left .25s ease}
+#dial{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.tuner:focus-within{outline:3px solid var(--acc);outline-offset:3px}
+.cap{font-size:13px;color:var(--mute);margin-top:6px}
+.grid2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px}
+.box{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:18px}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Geist,system-ui,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:4px;white-space:nowrap;display:none;z-index:2}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.5em;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--rule);font-size:15px}
+.bar{height:12px;background:var(--rule);border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ink);border-radius:0 4px 4px 0}
+.row.top1 .bar i{background:var(--acc)}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.foot{display:flex;justify-content:space-between;font-weight:500;padding-top:10px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+button{font:500 15px Geist,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+label{display:grid;grid-template-columns:minmax(0,1fr) 7.5em;gap:8px;align-items:center;padding:6px 0;font-size:15px}
+label em{display:block;font-style:normal;font-size:13px;color:var(--mute)}
+input,select{font:16px Geist,system-ui,sans-serif;width:100%;min-height:40px;padding:6px 8px;border:1px solid var(--rule);border-radius:4px;background:var(--bg);color:var(--ink);text-align:right}
+select{text-align:left}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th{font-weight:500;font-size:14px;color:var(--mute)}
+th:first-child,td:first-child{text-align:left}
+tr.hit td{background:color-mix(in srgb,var(--acc) 14%,transparent);font-weight:500}
+details{margin-top:12px}summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;align-items:center}
+code{font-size:14px;overflow-wrap:anywhere}
+ul{margin:0 0 12px;padding-left:20px;max-width:75ch}
+@media(max-width:900px){.grid3{grid-template-columns:minmax(0,1fr)}.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.top{grid-template-columns:minmax(0,1fr)}.read{display:block}.kv{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px}table{font-size:13px}th,td{padding:6px 4px}.tl.minor{display:none}}
+@media(prefers-reduced-motion:reduce){.needle{transition:none}}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <h1 id="h1">Chat hosting cost on Railway</h1>
+  <p class="sub">Monthly bill for the station's live chat, from audience size and how much people talk. Drag the tuner to set monthly listeners who open the chat.</p>
+  <div class="top">
+    <div class="read">
+      <div class="big" id="bill">$0<small>/ month</small></div>
+      <div class="kv" id="kv"></div>
+    </div>
+    <div><button id="copy">Copy summary</button></div>
+  </div>
+  <div class="tuner"><div class="scale" id="scale"><div class="needle" id="needle"></div></div>
+    <input id="dial" type="range" min="0" max="1000" step="1" aria-label="Monthly chat users"></div>
+  <div class="cap">Monthly chat users, log scale: <b id="mauLbl"></b></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap grid2">
+  <div class="box">
+    <h2 id="chartTitle">Cost grows faster than audience once chat gets busy</h2>
+    <div class="fig" id="fig"><svg id="svg" role="img" aria-label="Monthly cost against monthly users"></svg><div id="tip"></div></div>
+    <div class="cap">Both axes are log scale. Orange: your settings. Grey: the quiet and call-in presets with your other inputs. Railway bills at least the plan minimum.</div>
+  </div>
+  <div class="box">
+    <h2>Where the money goes</h2>
+    <div id="parts"></div>
+    <div class="foot"><span>Usage</span><span class="num" id="usage"></span></div>
+    <div class="foot" style="padding-top:4px"><span>Bill (plan minimum applies)</span><span class="num" id="bill2"></span></div>
+    <p class="cap" id="note"></p>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Engagement</h2>
+  <div class="presets" id="presets"></div>
+  <div class="grid3">
+    <div class="box"><h2>Audience</h2><div id="g1"></div></div>
+    <div class="box"><h2>Chat behaviour</h2><div id="g2"></div></div>
+    <div class="box"><h2>Your Railway setup</h2><div id="g3"></div></div>
+  </div>
+  <p style="margin-top:12px"><button id="reset">Reset to defaults</button></p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Monthly bill by audience and engagement</h2>
+  <p class="sub">Each column uses that preset's talk rate and session habits with your other settings. Your current row is highlighted.</p>
+  <div class="scroll box"><table id="tbl"></table></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>How it's worked out</h2>
+  <ul>
+    <li><b>Listeners online.</b> Monthly users × sessions × minutes gives connection-minutes. The share in live-show hours is spread over those hours; peak is 1.6× the live average.</li>
+    <li><b>Fan-out drives traffic.</b> Every message is sent to everyone in the room, so delivered messages ≈ messages × people online. Double the audience and you get double the messages each going to double the people, so chat traffic grows about 4×. Splitting into rooms divides it.</li>
+    <li><b>Egress</b> ($0.05/GB) = delivered messages × bytes each, plus the chat page download per session, plus keep-alive pings.</li>
+    <li><b>Memory</b> ($10/GB-month) = idle app memory per replica + memory per open connection, plus Postgres. <b>CPU</b> ($20/vCPU-month) = idle draw + deliveries ÷ throughput per vCPU.</li>
+    <li><b>Replicas</b> are added when peak connections pass 5,000 or peak CPU passes 0.7 vCPU per replica; then Redis is added to share messages between them.</li>
+    <li><b>Volume</b> ($0.15/GB-month) holds stored messages at about 500 bytes each, including indexes, for the retention period.</li>
+  </ul>
+  <details><summary>Calibrate against your real Railway usage</summary>
+    <p>Open your project in Railway, go to <b>Usage</b> (or a service's <b>Metrics</b> tab) and read the chat service's memory during a quiet hour. Enter it as <b>Idle app memory</b>. Compare memory during your busiest show with the model's peak connections to set <b>Memory per connection</b>. If last month's invoice is far from this page at your real user count, adjust those two first: memory is usually the biggest line for small stations.</p>
+  </details>
+  <details><summary>Railway rates used</summary>
+    <div class="grid3" id="g4" style="margin-top:8px"></div>
+    <p class="cap">Published rates as of December 2026: CPU $20/vCPU-month, memory $10/GB-month, egress $0.05/GB, volumes $0.15/GB-month; Hobby $5 and Pro $20 monthly minimums that count toward usage. Check railway.com/pricing before budgeting.</p>
+  </details>
+</div></section>
+
+<script>
+{
+const DEF={mau:2000,sess:8,mins:45,liveH:6,liveShare:80,mph:3,bytes:400,rooms:1,pageKB:250,baseMB:150,connKB:40,cap:10000,ret:90,pg:1,plan:'hobby',rCpu:20,rRam:10,rEg:0.05,rVol:0.15};
+const PRESETS=[{id:'quiet',name:'Quiet: mostly lurkers',mph:1,mins:30,sess:6},{id:'typical',name:'Typical show chat',mph:3,mins:45,sess:8},{id:'lively',name:'Call-in / contest night',mph:12,mins:90,sess:12}];
+const FIELDS={
+ g1:[['mau','Monthly chat users','people who open the chat at least once',1],['sess','Sessions per user','per month',0.5],['mins','Minutes per session','time with chat open',1],['liveH','Live-show hours','per day, when chat is busiest',0.5],['liveShare','Share during live hours','% of chat time',1]],
+ g2:[['mph','Messages per listener','per hour online, lurkers included',0.5],['bytes','Bytes per message','JSON + name + framing',10],['rooms','Chat rooms','listeners split evenly',1],['pageKB','Chat page size','KB downloaded per session',10]],
+ g3:[['baseMB','Idle app memory','MB per replica',10],['connKB','Memory per connection','KB',5],['cap','Deliveries per vCPU','messages per second',1000],['ret','Message retention','days kept in Postgres',1],['pg','Postgres database','1 = yes, 0 = none',1],['plan','Railway plan','',0]],
+ g4:[['rCpu','CPU','$ per vCPU-month',1],['rRam','Memory','$ per GB-month',1],['rEg','Egress','$ per GB',0.01],['rVol','Volume','$ per GB-month',0.01]]};
+let P={...DEF};
+try{Object.assign(P,JSON.parse(localStorage.getItem('chatCost')||'{}'))}catch(e){}
+const $=id=>document.getElementById(id);
+const money0=v=>money(v).replace(/\.00$/,'');
+const money=v=>v>=1000?'$'+Math.round(v).toLocaleString():v>=100?'$'+Math.round(v):'$'+v.toFixed(2);
+const int=v=>Math.round(v).toLocaleString();
+const gb=v=>v<10?v.toFixed(1)+' GB':int(v)+' GB';
+
+function model(p){
+  const M=43200,conn=p.mau*p.sess*p.mins,s=Math.min(Math.max(p.liveShare,0),100)/100,H=Math.min(Math.max(p.liveH,0.5),24);
+  const liveC=conn*(H>=24?1:s)/(H*60*30),offC=H>=24?0:conn*(1-s)/((24-H)*60*30);
+  const avgC=conn/M,peakC=liveC*1.6,R=Math.max(1,Math.round(p.rooms));
+  const msgs=conn/60*p.mph;
+  const deliv=H>=24?msgs*liveC/R:msgs*s*liveC/R+msgs*(1-s)*offC/R;
+  const sessions=p.mau*p.sess;
+  const egGB=(deliv*p.bytes+sessions*p.pageKB*1000+conn*120)/1e9;
+  const peakMsg=peakC*p.mph/3600,peakRate=peakMsg*peakC/R+peakMsg*50;
+  const reps=Math.max(1,Math.ceil(peakC/5000),Math.ceil(peakRate/p.cap/0.7));
+  const redis=reps>1,pg=p.pg>0;
+  const appCpu=reps*0.01+(deliv+msgs*50)/(M*60)/p.cap;
+  const appRam=reps*p.baseMB/1024+avgC*p.connKB/1048576;
+  const volGB=pg?0.25+msgs*(p.ret/30)*500/1e9:0;
+  const parts=[
+    ['App memory',appRam*p.rRam],['App CPU',appCpu*p.rCpu],['Egress',egGB*p.rEg],
+    ['Postgres',pg?0.25*p.rRam+0.01*p.rCpu:0],['Storage',volGB*p.rVol],['Redis',redis?0.05*p.rRam+0.005*p.rCpu:0]];
+  const usage=parts.reduce((a,b)=>a+b[1],0),fee=p.plan==='pro'?20:5;
+  return{conn,avgC,liveC,peakC,msgs,deliv,egGB,reps,redis,volGB,parts,usage,fee,bill:Math.max(fee,usage)};
+}
+
+function buildInputs(){
+  for(const g of ['g1','g2','g3','g4'])$(g).innerHTML=FIELDS[g].map(([k,l,e,st])=>k==='plan'
+    ?`<label for="f-${k}"><span>${l}<em>minimum monthly bill</em></span><select id="f-${k}"><option value="hobby">Hobby $5</option><option value="pro">Pro $20</option></select></label>`
+    :`<label for="f-${k}"><span>${l}<em>${e}</em></span><input id="f-${k}" type="number" inputmode="decimal" min="0" step="${st}"></label>`).join('');
+  document.querySelectorAll('[id^="f-"]').forEach(el=>el.addEventListener('input',()=>{const k=el.id.slice(2);P[k]=k==='plan'?el.value:Math.max(0,parseFloat(el.value)||0);render(el.id)}));
+  $('presets').innerHTML=PRESETS.map(x=>`<button data-p="${x.id}">${x.name}</button>`).join('');
+  $('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const x=PRESETS.find(q=>q.id===b.dataset.p);Object.assign(P,{mph:x.mph,mins:x.mins,sess:x.sess});render()});
+  const sc=$('scale');let h='';
+  for(let d=2;d<=5;d++)for(let m=1;m<10;m++){const v=m*10**d;if(v>100000)break;const x=(Math.log10(v)-2)/3*100,maj=m===1||m===3;
+    h+=`<div class="tick${maj?' maj':''}" style="left:${x}%;height:${maj?30:16}px"></div>`;
+    if(maj)h+=`<div class="tl${m===3?' minor':''}" style="left:${x}%">${v>=1000?v/1000+'k':v}</div>`}
+  sc.insertAdjacentHTML('beforeend',h);
+}
+const toDial=m=>Math.round((Math.log10(Math.min(Math.max(m,100),100000))-2)/3*1000);
+$('dial').addEventListener('input',e=>{const v=10**(2+e.target.value/1000*3);P.mau=v<1000?Math.round(v/10)*10:v<10000?Math.round(v/50)*50:Math.round(v/500)*500;render()});
+
+function render(skip){
+  for(const g in FIELDS)for(const[k]of FIELDS[g]){const el=$('f-'+k);if(el&&el.id!==skip)el.value=P[k]}
+  try{localStorage.setItem('chatCost',JSON.stringify(P))}catch(e){}
+  const r=model(P);
+  $('h1').textContent=`At ${int(P.mau)} monthly chat users, Railway costs about ${money0(r.bill)} a month`;
+  $('bill').innerHTML=money(r.bill).replace(/\.00$/,'')+'<small>/ month</small>';
+  $('kv').innerHTML=[[money(r.bill/Math.max(P.mau,1)*1000),'per 1,000 users'],[int(r.peakC),'peak listeners in chat'],[int(r.msgs),'messages a month'],[gb(r.egGB),'egress a month'],[r.reps+(r.reps>1?' + Redis':''),'app replicas']].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join('');
+  $('needle').style.left=toDial(P.mau)/10+'%';$('dial').value=toDial(P.mau);$('mauLbl').textContent=int(P.mau);
+  const mx=Math.max(...r.parts.map(x=>x[1]),0.01),top=r.parts.reduce((a,b)=>b[1]>a[1]?b:a);
+  $('parts').innerHTML=r.parts.map(([n,v])=>`<div class="row${n===top[0]?' top1':''}"><span>${n}</span><div class="bar"><i style="width:${v/mx*100}%"></i></div><span class="num">${money(v)}</span></div>`).join('');
+  $('usage').textContent=money(r.usage);$('bill2').textContent=money(r.bill);
+  $('note').textContent=r.usage<r.fee?`Usage is under the ${money(r.fee)} plan minimum, so you pay the minimum. ${top[0]} is the largest line.`:`${top[0]} is the largest line at ${Math.round(top[1]/r.usage*100)}% of usage.`;
+  document.querySelectorAll('#presets button').forEach(b=>{const x=PRESETS.find(q=>q.id===b.dataset.p);b.setAttribute('aria-pressed',x.mph===P.mph&&x.mins===P.mins&&x.sess===P.sess)});
+  table();draw();
+}
+
+const SIZES=[250,500,1000,2500,5000,10000,25000,50000,100000];
+function table(){
+  const near=SIZES.reduce((a,b)=>Math.abs(Math.log(b/P.mau))<Math.abs(Math.log(a/P.mau))?b:a);
+  $('tbl').innerHTML=`<thead><tr><th>Monthly users</th><th>Your settings</th>${PRESETS.map(x=>`<th>${x.name.split(':')[0].split(' /')[0]}</th>`).join('')}<th>Peak online</th></tr></thead><tbody>`+
+   SIZES.map(m=>{const me=model({...P,mau:m});return`<tr class="${m===near?'hit':''}"><td>${int(m)}</td><td>${money(me.bill)}</td>${PRESETS.map(x=>`<td>${money(model({...P,mau:m,mph:x.mph,mins:x.mins,sess:x.sess}).bill)}</td>`).join('')}<td>${int(me.peakC)}</td></tr>`}).join('')+'</tbody>';
+}
+
+const svg=$('svg'),fig=$('fig'),tip=$('tip');
+function curves(){
+  const xs=[];for(let i=0;i<=60;i++)xs.push(10**(2+i/20));
+  const mk=o=>xs.map(m=>[m,model({...P,...o,mau:m}).bill]);
+  return[{n:'Your settings',d:mk({}),acc:1},{n:'Call-in',d:mk(PRESETS[2])},{n:'Quiet',d:mk(PRESETS[0])}];
+}
+function draw(){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  const narrow=W<520,L=narrow?44:56,Rm=narrow?70:96,T=14,B=30;
+  const cs=curves(),ymax0=Math.max(...cs.flatMap(c=>c.d.map(p=>p[1])));
+  const lo=0,hi=Math.max(2,Math.ceil(Math.log10(ymax0)+0.05));
+  const X=m=>L+(Math.log10(m)-2)/3*(W-L-Rm),Y=v=>T+(1-(Math.log10(Math.max(v,1))-lo)/(hi-lo))*(H-T-B);
+  let h='';
+  for(let e=lo;e<=hi;e++)for(const m of(narrow||hi-lo>3?[1]:[1,3])){const v=m*10**e;if(Math.log10(v)>hi+1e-9)continue;h+=`<line x1="${L}" x2="${W-Rm}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end">$${v>=1000?v/1000+'k':v}</text>`}
+  for(const m of(narrow?[100,1000,10000,100000]:[100,300,1000,3000,10000,30000,100000]))h+=`<text x="${X(m)}" y="${H-8}" text-anchor="middle">${m>=1000?m/1000+'k':m}</text>`;
+  const ends=[];
+  for(const c of cs.slice().reverse()){const pts=c.d.map(([m,v])=>`${X(m).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+    h+=`<polyline points="${pts}" fill="none" stroke="${c.acc?'var(--acc)':'var(--q)'}" stroke-width="${c.acc?2.5:1.5}" ${c.acc?'':'stroke-dasharray="5 4"'}/>`;
+    ends.push({n:c.n,y:Y(c.d[c.d.length-1][1]),acc:c.acc})}
+  ends.sort((a,b)=>a.y-b.y);for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<16)ends[i].y=ends[i-1].y+16;
+  for(const e of ends)h+=`<text x="${W-Rm+8}" y="${e.y+4}" style="fill:${e.acc?'var(--ink)':'var(--mute)'}">${narrow?e.n.split(' ')[0]:e.n}</text>`;
+  const cur=model(P);h+=`<circle cx="${X(Math.min(Math.max(P.mau,100),100000))}" cy="${Y(cur.bill)}" r="5" fill="var(--acc)" stroke="var(--panel)" stroke-width="2"/>`;
+  h+=`<line id="cx" y1="${T}" y2="${H-B}" stroke="var(--mute)" visibility="hidden"/>`;
+  svg.innerHTML=h;svg.dataset.l=L;svg.dataset.r=Rm;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+svg.addEventListener('pointermove',e=>{
+  const b=svg.getBoundingClientRect(),L=+svg.dataset.l,Rm=+svg.dataset.r,x=e.clientX-b.left,f=(x-L)/(b.width-L-Rm);
+  if(f<0||f>1){tip.style.display='none';return}
+  const m=10**(2+f*3),cx=svg.querySelector('#cx');cx.setAttribute('x1',x);cx.setAttribute('x2',x);cx.setAttribute('visibility','visible');
+  const vals=[['Your settings',{}],['Call-in',PRESETS[2]],['Quiet',PRESETS[0]]].map(([n,o])=>`${n}: ${money(model({...P,...o,mau:m}).bill)}`);
+  tip.innerHTML=`<b>${int(m)} users</b><br>`+vals.join('<br>');tip.style.display='block';
+  tip.style.left=Math.min(x+12,b.width-tip.offsetWidth-4)+'px';tip.style.top='10px';
+});
+svg.addEventListener('pointerleave',()=>{tip.style.display='none';const cx=svg.querySelector('#cx');if(cx)cx.setAttribute('visibility','hidden')});
+
+$('reset').addEventListener('click',()=>{P={...DEF};render()});
+$('copy').addEventListener('click',async()=>{const r=model(P);
+  const t=`Railway chat cost estimate: ${int(P.mau)} monthly users, ${P.mph} msgs/listener/hour, ${P.mins} min sessions x ${P.sess}/month.\nPeak listeners ${int(r.peakC)}, ${int(r.msgs)} messages/month, ${gb(r.egGB)} egress.\n`+r.parts.map(([n,v])=>`${n}: ${money(v)}`).join('\n')+`\nUsage ${money(r.usage)}; bill ${money(r.bill)}/month (${P.plan} plan).`;
+  try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied'}catch(e){$('copy').textContent='Copy not allowed here'}
+  setTimeout(()=>$('copy').textContent='Copy summary',1800)});
+
+buildInputs();render();
+}
+</script>
+</body>
+</html>
