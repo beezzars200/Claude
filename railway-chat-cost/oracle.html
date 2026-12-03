@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oracle Free Tier Chat Headroom</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a capacity check for station managers, exact and calm
+   IDEA the same FM tuner as the Railway page: the needle sets the audience, each meter shows how much of the free allowance it uses
+   PICTURE three need-vs-limit charts (CPU, memory, egress) with the free line and the over-limit zone shaded, plus live meters
+   COLOUR aluminium ground, black ink, orange pointer; over-limit zone tinted orange; night #141517
+   TYPE Geist 500 figures and titles, Geist text
+   LAYOUT verdict + meters + tuner across the top; three charts in a row (stack under 900px); break-even table below */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f6f6f7,#1d1f21);--ink:light-dark(#111214,#ececee);--mute:light-dark(#5c5f66,#9a9ea6);--rule:light-dark(#c9cbd0,#33363b);--acc:light-dark(#e24600,#ff5a14);--q:light-dark(#9a9da4,#6b6f77);--zone:light-dark(#e2460016,#ff5a1420)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,3.5vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:500;font-size:clamp(30px,4vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+h2{font-weight:500;font-size:20px;margin:0 0 4px;letter-spacing:-.01em}
+p{margin:0 0 12px;max-width:72ch}
+.sub{color:var(--mute)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin:18px 0 4px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.lbl{font-size:13px;color:var(--mute);margin-right:4px}
+button{font:500 15px Geist,system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:6px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.meters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 24px;margin-top:18px}
+.m{border-top:1px solid var(--rule);padding-top:8px}
+.m b{display:block;font-weight:500;font-size:24px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.m span{font-size:13px;color:var(--mute)}
+.mbar{height:8px;background:var(--rule);border-radius:2px;margin:6px 0 4px;overflow:hidden}
+.mbar i{display:block;height:100%;background:var(--ink);border-radius:0 4px 4px 0}
+.m.over .mbar i{background:var(--acc)}
+.m.over b{color:var(--acc)}
+.tuner{position:relative;margin-top:20px;height:96px;background:#111214;border-radius:6px;color:#d9dbe0;box-shadow:inset 0 2px 0 #000,inset 0 -1px 0 #34373d}
+.scale{position:absolute;left:24px;right:24px;top:12px;bottom:12px}
+.tick{position:absolute;bottom:22px;width:1px;background:#6b6f77}.tick.maj{background:#d9dbe0}
+.tl{position:absolute;bottom:0;transform:translateX(-50%);font-size:13px;white-space:nowrap}
+.needle{position:absolute;top:-4px;bottom:16px;width:3px;margin-left:-1px;background:#ff5a14;box-shadow:0 0 10px #ff5a1499;transition:left .25s ease}
+#dial{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.tuner:focus-within{outline:3px solid var(--acc);outline-offset:3px}
+.cap{font-size:13px;color:var(--mute);margin-top:6px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.box{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:16px}
+.fig{position:relative;min-height:300px;margin-top:8px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Geist,system-ui,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:4px;white-space:nowrap;display:none;z-index:2}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th{font-weight:500;font-size:14px;color:var(--mute)}
+th:first-child,td:first-child{text-align:left}
+td.free{color:var(--mute)}td.pay{color:var(--acc);font-weight:500}
+td small{display:block;font-size:12px;color:var(--mute);font-weight:400}
+tr.hit td{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+ul{margin:0;padding-left:20px;max-width:78ch}li{margin-bottom:6px}
+a{color:var(--ink)}
+@media(max-width:900px){.grid3{grid-template-columns:minmax(0,1fr)}.meters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.tl.minor{display:none}}
+@media(prefers-reduced-motion:reduce){.needle{transition:none}}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <h1 id="h1">Oracle's free tier covers the station chat</h1>
+  <p class="sub" id="lede"></p>
+  <div class="ctl">
+    <div class="seg" id="eng" role="group" aria-label="Engagement"><span class="lbl">Engagement</span></div>
+    <div class="seg" id="tier" role="group" aria-label="Free allowance"><span class="lbl">Free Arm server</span></div>
+  </div>
+  <div class="meters" id="meters"></div>
+  <div class="tuner"><div class="scale" id="scale"><div class="needle" id="needle"></div></div>
+    <input id="dial" type="range" min="0" max="1000" step="1" aria-label="Monthly chat users"></div>
+  <div class="cap">Monthly chat users, log scale: <b id="mauLbl"></b></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap grid3" id="charts"></div>
+  <div class="wrap cap" style="margin-top:8px">Log scales. Orange: the engagement level you picked; grey dashed: the other two. Shaded: over the free allowance. The dot marks the tuner setting.</div>
+</section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Monthly cost by audience</h2>
+  <p class="sub">$0 while every resource fits. Past a limit: extra cores at about $7.30 each a month, extra memory at about $1.10 per GB, and egress over 10 TB at about $0.0085 per GB.</p>
+  <div class="scroll box"><table id="tbl"></table></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap grid3" style="align-items:start">
+  <div><h2>How the need is worked out</h2><ul>
+    <li>Same audience model as the <a href="https://claude.ai/artifact/SsRiapA9oWTAo8Gx5CiBNQ">Railway cost page</a>: 6 live hours a day hold 80% of chat time; peak is 1.6× the live average.</li>
+    <li><b>CPU</b>: peak messages delivered per second ÷ 10,000 per core, kept under 70% busy, plus 0.1 core for the OS and Postgres.</li>
+    <li><b>Memory</b>: 0.6 GB for the OS, 0.25 GB Postgres, 150 MB app, 40 KB per listener online at peak.</li>
+  </ul></div>
+  <div><h2>Free allowance</h2><ul>
+    <li>Arm (Ampere A1): 2 cores / 12 GB per two 2026 reports of a cut on June 15, 2026; 4 cores / 24 GB before. Not confirmed from Oracle's docs here.</li>
+    <li>10 TB outbound data a month; inbound free. 200 GB of disk.</li>
+  </ul></div>
+  <div><h2>Before you move</h2><ul>
+    <li>Oracle can stop a free server that stays under 20% CPU for 7 days. A Pay As You Go account keeps the free resources free and avoids this.</li>
+    <li>Free Arm capacity is often unavailable in busy regions.</li>
+    <li>You run deploys, HTTPS, backups and updates yourself.</li>
+  </ul></div>
+</div></section>
+
+<script>
+{
+const BASE={sess:8,mins:45,liveH:6,liveShare:80,bytes:400,rooms:1,pageKB:250,baseMB:150,connKB:40,cap:10000};
+const ENG=[{id:'quiet',n:'Quiet',mph:1,mins:30,sess:6},{id:'typical',n:'Typical',mph:3,mins:45,sess:8},{id:'lively',n:'Call-in',mph:12,mins:90,sess:12}];
+const TIERS=[{id:'cut',n:'2 cores / 12 GB (2026)',cpu:2,ram:12},{id:'old',n:'4 cores / 24 GB (before)',cpu:4,ram:24}];
+const EG=10000,RATE={cpu:7.3,ram:1.1,eg:0.0085};
+let S={mau:5000,eng:'typical',tier:'cut'};
+try{Object.assign(S,JSON.parse(localStorage.getItem('ociChat')||'{}'))}catch(e){}
+const $=id=>document.getElementById(id);
+const int=v=>Math.round(v).toLocaleString();
+const money=v=>v<0.005?'$0':v>=100?'$'+Math.round(v).toLocaleString():'$'+v.toFixed(2);
+const short=v=>v>=1000?(v/1000)+'k':String(v);
+
+function need(mau,e){
+  const p={...BASE,mph:e.mph,mins:e.mins,sess:e.sess,mau};
+  const conn=mau*p.sess*p.mins,s=p.liveShare/100,H=p.liveH;
+  const liveC=conn*s/(H*1800),offC=conn*(1-s)/((24-H)*1800),peakC=liveC*1.6;
+  const msgs=conn/60*p.mph,deliv=msgs*s*liveC+msgs*(1-s)*offC;
+  const egGB=(deliv*p.bytes+mau*p.sess*p.pageKB*1000+conn*120)/1e9;
+  const pm=peakC*p.mph/3600,cpu=0.1+(pm*peakC+pm*50)/p.cap/0.7;
+  const ram=0.6+0.25+p.baseMB/1024+peakC*p.connKB/1048576;
+  return{peakC,egGB,cpu,ram};
+}
+function cost(n,t){
+  const c=Math.max(0,Math.ceil(n.cpu-t.cpu))*RATE.cpu,r=Math.max(0,Math.ceil(n.ram-t.ram))*RATE.ram,g=Math.max(0,n.egGB-EG)*RATE.eg;
+  const lim=[c&&'CPU',r&&'memory',g&&'egress'].filter(Boolean);
+  return{total:c+r+g,lim};
+}
+const tier=()=>TIERS.find(t=>t.id===S.tier),eng=()=>ENG.find(e=>e.id===S.eng);
+function breakAt(e,t){for(let i=0;i<=300;i++){const m=10**(2+i/100);const n=need(m,e);if(n.cpu>t.cpu||n.ram>t.ram||n.egGB>EG)return m}return null}
+const nice=m=>{const d=10**Math.floor(Math.log10(m));return Math.round(m/d*2)/2*d};
+
+const CH=[
+ {k:'cpu',t:'CPU at the busiest moment',u:'cores',lim:t=>t.cpu,fmt:v=>v<10?v.toFixed(1):int(v),lo:0.1},
+ {k:'ram',t:'Memory at the busiest moment',u:'GB',lim:t=>t.ram,fmt:v=>v<10?v.toFixed(1):int(v),lo:0.5},
+ {k:'egGB',t:'Outbound data per month',u:'',lim:()=>EG,fmt:v=>v>=1000?(v/1000).toFixed(v>=10000?0:1)+' TB':Math.round(v)+' GB',lo:1}];
+$('charts').innerHTML=CH.map(c=>`<div class="box"><h2>${c.t}</h2><div class="cap" id="cap-${c.k}"></div><div class="fig"><svg id="s-${c.k}" role="img" aria-label="${c.t} against monthly users"></svg><div class="tip" id="t-${c.k}"></div></div></div>`).join('');
+$('eng').insertAdjacentHTML('beforeend',ENG.map(e=>`<button data-e="${e.id}">${e.n}</button>`).join(''));
+$('tier').insertAdjacentHTML('beforeend',TIERS.map(t=>`<button data-t="${t.id}">${t.n}</button>`).join(''));
+$('eng').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b){S.eng=b.dataset.e;render()}});
+$('tier').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b){S.tier=b.dataset.t;render()}});
+{let h='';for(let d=2;d<=5;d++)for(let m=1;m<10;m++){const v=m*10**d;if(v>100000)break;const x=(Math.log10(v)-2)/3*100,maj=m===1||m===3;
+  h+=`<div class="tick${maj?' maj':''}" style="left:${x}%;height:${maj?30:16}px"></div>`;if(maj)h+=`<div class="tl${m===3?' minor':''}" style="left:${x}%">${short(v)}</div>`}
+ $('scale').insertAdjacentHTML('beforeend',h)}
+const toDial=m=>Math.round((Math.log10(Math.min(Math.max(m,100),100000))-2)/3*1000);
+$('dial').addEventListener('input',e=>{const v=10**(2+e.target.value/1000*3);S.mau=v<1000?Math.round(v/10)*10:v<10000?Math.round(v/50)*50:Math.round(v/500)*500;render()});
+
+function draw(c){
+  const s=$('s-'+c.k),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const t=tier(),narrow=W<380,L=c.k==='egGB'?(narrow?56:64):(narrow?40:48),R=narrow?58:70,T=12,B=28,lim=c.lim(t);
+  const xs=[];for(let i=0;i<=60;i++)xs.push(10**(2+i/20));
+  const series=ENG.map(e=>({e,d:xs.map(m=>[m,need(m,e)[c.k]])}));
+  const all=series.flatMap(x=>x.d.map(p=>p[1])).concat(lim);
+  const lo=Math.floor(Math.log10(Math.max(c.lo,Math.min(...all)))),hi=Math.ceil(Math.log10(Math.max(...all))+0.02);
+  const X=m=>L+(Math.log10(m)-2)/3*(W-L-R),Y=v=>T+(1-(Math.log10(Math.max(v,10**lo))-lo)/(hi-lo))*(H-T-B);
+  let h=`<rect x="${L}" y="${T}" width="${W-L-R}" height="${Math.max(0,Y(lim)-T)}" fill="var(--zone)"/>`;
+  for(let e=lo;e<=hi;e++){const v=10**e;h+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${c.fmt(v)}</text>`}
+  for(const m of[100,1000,10000,100000])h+=`<text x="${X(m)}" y="${H-6}" text-anchor="middle">${short(m)}</text>`;
+  h+=`<line x1="${L}" x2="${W-R}" y1="${Y(lim)}" y2="${Y(lim)}" stroke="var(--ink)" stroke-width="1.5"/><text x="${L+6}" y="${Y(lim)-6}" style="fill:var(--ink)">Free limit ${c.fmt(lim)}${c.u?' '+c.u:''}</text>`;
+  const ends=[];
+  for(const x of series.slice().sort((a,b)=>(a.e.id===S.eng)-(b.e.id===S.eng))){const on=x.e.id===S.eng;
+    h+=`<polyline points="${x.d.map(([m,v])=>X(m).toFixed(1)+','+Y(v).toFixed(1)).join(' ')}" fill="none" stroke="${on?'var(--acc)':'var(--q)'}" stroke-width="${on?2.5:1.5}"${on?'':' stroke-dasharray="5 4"'}/>`;
+    ends.push({n:x.e.n,y:Y(x.d[x.d.length-1][1]),on})}
+  ends.sort((a,b)=>a.y-b.y);for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<16)ends[i].y=ends[i-1].y+16;
+  for(const e of ends)h+=`<text x="${W-R+6}" y="${Math.min(e.y+4,H-B)}" style="fill:${e.on?'var(--ink)':'var(--mute)'}">${e.n}</text>`;
+  const cur=need(S.mau,eng())[c.k];h+=`<circle cx="${X(Math.min(Math.max(S.mau,100),100000))}" cy="${Y(cur)}" r="5" fill="var(--acc)" stroke="var(--panel)" stroke-width="2"/>`;
+  h+=`<line class="cx" y1="${T}" y2="${H-B}" stroke="var(--mute)" visibility="hidden"/>`;
+  s.innerHTML=h;s.dataset.l=L;s.dataset.r=R;
+}
+const drawAll=()=>CH.forEach(draw);
+const ro=new ResizeObserver(drawAll);CH.forEach(c=>ro.observe($('s-'+c.k)));
+CH.forEach(c=>{const s=$('s-'+c.k),tp=$('t-'+c.k);
+  s.addEventListener('pointermove',e=>{const b=s.getBoundingClientRect(),L=+s.dataset.l,R=+s.dataset.r,x=e.clientX-b.left,f=(x-L)/(b.width-L-R);
+    if(f<0||f>1){tp.style.display='none';return}const m=10**(2+f*3),cx=s.querySelector('.cx');cx.setAttribute('x1',x);cx.setAttribute('x2',x);cx.setAttribute('visibility','visible');
+    tp.innerHTML=`<b>${int(m)} users</b><br>`+ENG.map(en=>`${en.n}: ${c.fmt(need(m,en)[c.k])}${c.u?' '+c.u:''}`).join('<br>');tp.style.display='block';
+    tp.style.left=Math.min(x+12,b.width-tp.offsetWidth-4)+'px';tp.style.top='8px'});
+  s.addEventListener('pointerleave',()=>{tp.style.display='none';const cx=s.querySelector('.cx');if(cx)cx.setAttribute('visibility','hidden')})});
+
+const SIZES=[1000,2500,5000,10000,25000,50000,100000];
+function render(){
+  try{localStorage.setItem('ociChat',JSON.stringify(S))}catch(e){}
+  const t=tier(),e=eng(),n=need(S.mau,e),c=cost(n,t),br=breakAt(e,t);
+  $('h1').textContent=c.total<0.005?`At ${int(S.mau)} monthly users, ${e.n.toLowerCase()} chat runs free on Oracle`:`At ${int(S.mau)} monthly users, ${e.n.toLowerCase()} chat outgrows Oracle's free tier`;
+  $('lede').textContent=(br?`With ${e.n.toLowerCase()} chat and a ${t.cpu}-core / ${t.ram} GB free server, you stay at $0 up to about ${int(nice(br))} monthly users. `:`With ${e.n.toLowerCase()} chat and a ${t.cpu}-core / ${t.ram} GB free server, you stay at $0 past 100,000 monthly users. `)+
+    (c.total<0.005?'At the tuner setting every resource fits.':`At the tuner setting ${c.lim.join(' and ')} runs over, about ${money(c.total)} a month.`);
+  const ms=[['CPU',n.cpu,t.cpu,v=>v.toFixed(1)+' of '+t.cpu+' cores'],['Memory',n.ram,t.ram,v=>v.toFixed(1)+' of '+t.ram+' GB'],['Egress',n.egGB,EG,v=>CH[2].fmt(v)+' of 10 TB']];
+  $('meters').innerHTML=ms.map(([l,v,L,f])=>`<div class="m${v>L?' over':''}"><b>${Math.round(v/L*100)}%</b><div class="mbar"><i style="width:${Math.min(100,v/L*100)}%"></i></div><span>${l}: ${f(v)}</span></div>`).join('')+
+    `<div class="m${c.total>0.005?' over':''}"><b>${money(c.total)}</b><div class="mbar"><i style="width:${c.total>0.005?100:0}%"></i></div><span>per month · ${int(n.peakC)} online at peak</span></div>`;
+  $('needle').style.left=toDial(S.mau)/10+'%';$('dial').value=toDial(S.mau);$('mauLbl').textContent=int(S.mau);
+  document.querySelectorAll('#eng button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.e===S.eng));
+  document.querySelectorAll('#tier button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===S.tier));
+  for(const ch of CH){const v=need(S.mau,e)[ch.k],L=ch.lim(t);$('cap-'+ch.k).textContent=`${ch.fmt(v)}${ch.u?' '+ch.u:''} at the tuner setting: ${Math.round(v/L*100)}% of the free limit`}
+  const near=SIZES.reduce((a,b)=>Math.abs(Math.log(b/S.mau))<Math.abs(Math.log(a/S.mau))?b:a);
+  $('tbl').innerHTML=`<thead><tr><th>Monthly users</th>${ENG.map(x=>`<th>${x.n}</th>`).join('')}</tr></thead><tbody>`+SIZES.map(m=>`<tr class="${m===near?'hit':''}"><td>${int(m)}</td>${ENG.map(x=>{const k=cost(need(m,x),t);return k.total<0.005?'<td class="free">Free</td>':`<td class="pay">${money(k.total)}<small>over on ${k.lim.join(', ')}</small></td>`}).join('')}</tr>`).join('')+'</tbody>';
+  drawAll();
+}
+render();
+}
+</script>
+</body>
+</html>
